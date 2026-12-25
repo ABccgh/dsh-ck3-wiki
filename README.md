@@ -1,9 +1,10 @@
 # dsh-ck3-wiki
 
 把 **CK3 官方 Wiki**（<https://ck3.paradoxwikis.com>，MediaWiki 1.39 + CirrusSearch）接进
-[DeepSeek Harness](https://github.com/deepseek-ai)（DSH）：装成一个 host 侧 Cordis 插件 bundle
-之后，模型获得 **12 个 `ck3wiki_*` 只读工具**——检索、读正文、看目录、查元数据、顺链接与分类、
-跟最近改动。
+[DeepSeek Harness](https://github.com/deepseek-ai)（DSH）。本仓库保存 Wiki 工具的原生实现、
+全量知识同步器与离线测试；当前 DSH profile 由 `dsh-connector-mcp` 的 `ck3wiki` stdio 外壳
+加载这里的固定 `lib/` 副本，向模型提供 **12 个 `ck3wiki_*` 只读工具**——检索、读正文、
+看目录、查元数据、顺链接与分类、跟最近改动。
 
 所有工具都是只读的：不改 wiki 内容、不需要登录、不需要任何密钥。
 
@@ -50,35 +51,17 @@
 `ck3wiki_recent_changes` 支持 `continue` 翻页——输出末尾会回显「下一次 continue=…」，原样传回即可。
 每个工具都声明了 45 秒墙钟超时（`TOOL_TIMEOUT_MS`，只作卡死兜底；正常路径由单次请求超时与重试控制）。
 
-## 安装
+## 当前部署与更新
 
-> **从副本安装，不要从 git 工作树安装。** 安装目标会成为 profile 的 `link:` 依赖，
-> git 工作树里的改动会直接影响线上插件；反过来，误删工作树也会让插件失效。
+活动工具由 **Connectors → 自定义 MCP 服务器 → `ck3wiki`** 提供，不由本仓库直接安装为
+DSH bundle。活动外壳位于 `C:\Users\11210\dsh-bundles\connector-mcp`，源码同步在
+<https://github.com/ABccgh/dsh-connector-mcp>。运行时读取该包的 `vendor/ck3wiki/lib/` 与
+`servers/ck3wiki.json`；`webFallback` 在独立进程中关闭，只走直达 HTTP。
 
-1. 把仓库复制到一个长期保留的目录（不要放进任何会被清理的位置）：
-
-   ```powershell
-   robocopy "<仓库路径>" "$env:USERPROFILE\dsh-bundles\ck3wiki" /MIR /XD .git test
-   ```
-
-   `/XD test` 是因为运行时不读测试目录；想保留也可以去掉。
-   注意 `/MIR` 会删除目标里源中没有的文件——所以 `DO-NOT-DELETE.txt` 是**放在仓库里**的，
-   同步不会把它删掉。
-
-2. 用绝对路径安装：
-
-   ```
-   plugin_manager  action: install_bundle  target: %USERPROFILE%\dsh-bundles\ck3wiki
-   ```
-
-   管理器会自己跑包安装、写入 profile 的 `package.json` 并选中这个 bundle。
-   **不要手改 profile 的 `package.json` / `cordis.patch.yml`，也不要在 profile 目录里跑 pnpm。**
-
-3. 验证：插件列表里出现一行 `ck3wiki`，模块是 `@local/ck3wiki`，状态 `active`；
-   工具表里出现 12 个 `ck3wiki_*`。
-
-4. **不要删安装目录。** profile 通过 `node_modules/@local/ck3wiki` 这个 junction 指向它，
-   删掉就等于删掉全部 `ck3wiki_*` 工具，直到重新安装。目录里放了一份 `DO-NOT-DELETE.txt` 说明这一点。
+修改本仓库 `lib/` 后，把文件同步到 `connector-mcp\vendor\ck3wiki\lib\`，并在外壳仓库运行
+`npm test`。本仓库的 `npm test` 验证实现本身；修改源码后需要重启 DSH 才会重新加载 MCP 进程。
+`node_modules` 不属于源码，由 Connector 的 `package.json` 重建；本地私有 Wiki 数据与报告
+不属于两个仓库，也不能推送到 GitHub。
 
 ## 配置
 
