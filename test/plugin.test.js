@@ -1,5 +1,5 @@
 /**
- * 插件级测试（离线）：模块契约、配置归一、9 个工具的注册与执行路径、缓存与错误分支。
+ * 插件级测试（离线）：模块契约、配置归一、12 个工具的注册与执行路径、缓存与错误分支。
  *
  * 出网用注入的 `fetchImpl` 顶替（`apply(ctx, config, { fetchImpl })`），所以这些用例
  * 完全不联网；真实站点的冒烟测试在 live.test.js，用 `DSH_CK3WIKI_LIVE=1` 打开。
@@ -16,11 +16,14 @@ import * as fixtures from './fixtures/fixtures.js';
 const { apply, name, normalizeConfig } = plugin;
 
 const EXPECTED_TOOLS = [
+  'ck3wiki_categories',
   'ck3wiki_category',
   'ck3wiki_links',
   'ck3wiki_page',
   'ck3wiki_page_info',
+  'ck3wiki_pages',
   'ck3wiki_recent_changes',
+  'ck3wiki_revision',
   'ck3wiki_search',
   'ck3wiki_sections',
   'ck3wiki_status',
@@ -165,7 +168,7 @@ test('normalizeConfig 给出默认值并夹紧非法值', () => {
   assert.equal(normalizeConfig({ wikiBaseUrl: 'not-a-url' }).wikiBaseUrl, 'https://ck3.paradoxwikis.com');
 });
 
-test('注册 9 个只读工具', async () => {
+test('注册 12 个只读工具', async () => {
   const { tools } = await boot({});
   assert.deepEqual([...tools.keys()].sort(), EXPECTED_TOOLS);
 });
@@ -203,6 +206,9 @@ test('每个工具的必填参数都写进了 schema', async () => {
   assert.deepEqual(requiredOf('ck3wiki_links'), ['title']);
   assert.deepEqual(requiredOf('ck3wiki_category'), ['category']);
   assert.deepEqual(requiredOf('ck3wiki_recent_changes'), []);
+  assert.deepEqual(requiredOf('ck3wiki_revision'), ['revid']);
+  assert.deepEqual(requiredOf('ck3wiki_pages'), []);
+  assert.deepEqual(requiredOf('ck3wiki_categories'), []);
 });
 
 test('缺少必填参数时抛出可读错误', async () => {

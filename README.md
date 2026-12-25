@@ -2,16 +2,20 @@
 
 把 **CK3 官方 Wiki**（<https://ck3.paradoxwikis.com>，MediaWiki 1.39 + CirrusSearch）接进
 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）：装成一个 host 侧 Cordis 插件 bundle
-之后，模型获得 **9 个 `ck3wiki_*` 只读工具**——检索、读正文、看目录、查元数据、顺链接与分类、
+之后，模型获得 **12 个 `ck3wiki_*` 只读工具**——检索、读正文、看目录、查元数据、顺链接与分类、
 跟最近改动。
 
 所有工具都是只读的：不改 wiki 内容、不需要登录、不需要任何密钥。
 
-当前版本 **0.2.0**（2026-11）：与 DSH 0.2.2 对齐——新增 locale/图标显示元数据、按名字解析命名空间并把接口 `warnings` 如实带出、`page_info` 报真实最后修订、9 个工具统一 `fresh`、分页 `continue`、wikitext 取节、截断预算与按节措辞、`status` 精简/`verbose`、配置逐字段告警。
+当前版本 **0.3.0**（2026-12）：在 0.2.0 基础上新增全站分类与页面目录、固定修订读取（`ck3wiki_categories` / `ck3wiki_pages` / `ck3wiki_revision`），用于完整快照、审计与可复核引用；保留原有 9 个工具的名称和语义。
+
+### 全量知识同步
+
+`scripts/wiki-sync.mjs --data <私有数据目录>` 会枚举所有命名空间、抓取主命名空间每个非重定向页面的固定修订与 wikitext，离线确定性地转为可检索文本并原子发布 SQLite/FTS 快照；`--check` 只比对线上 revid 和分类，不替换快照。`scripts/wiki-history.mjs` 为首次完整快照补一次历史编辑报告。二者是手工命令，不创建定时任务；知识正文只留在 `--data` 指定的本地目录。当前索引与说明由 DSH 的 `ck3kb_*` 工具读取。
 
 仓库：<https://github.com/ABccgh/dsh-ck3-wiki>（MIT）
 
-## 9 个工具
+## 12 个工具
 
 ### 发现（3）
 
@@ -36,6 +40,9 @@
 | `ck3wiki_links` | 出链（`direction="out"`）或反向链接（`direction="in"`）：从一页扩散到相关页，或看某模板被谁引用。 |
 | `ck3wiki_category` | 分类成员：`type` 可选 `page`（默认）/`subcat`/`file`/`all`。找「某类东西的全集」时最有用。 |
 | `ck3wiki_recent_changes` | 最近改动（默认 7 天）：新建/编辑、页面、编辑者、字节差、摘要。 |
+| `ck3wiki_categories` | 分页枚举全站分类及页面、文件、子分类数量。 |
+| `ck3wiki_pages` | 按命名空间、前缀、重定向状态分页枚举页面，返回 `lastrevid` 与字节数。 |
+| `ck3wiki_revision` | 按 `revid` 读取固定修订的元数据、可读正文或 wikitext，不跟随最新修订。 |
 
 **公共参数**：所有工具都支持 `fresh: true`（绕过 TTL 缓存重取）；命名空间参数接受数字 id、名字
 或别名（插件先取 `siteinfo` 的 `namespaces|namespacealiases` 解析成数字 id，结果缓存 10 分钟），
@@ -68,7 +75,7 @@
    **不要手改 profile 的 `package.json` / `cordis.patch.yml`，也不要在 profile 目录里跑 pnpm。**
 
 3. 验证：插件列表里出现一行 `ck3wiki`，模块是 `@local/ck3wiki`，状态 `active`；
-   工具表里出现 9 个 `ck3wiki_*`。
+   工具表里出现 12 个 `ck3wiki_*`。
 
 4. **不要删安装目录。** profile 通过 `node_modules/@local/ck3wiki` 这个 junction 指向它，
    删掉就等于删掉全部 `ck3wiki_*` 工具，直到重新安装。目录里放了一份 `DO-NOT-DELETE.txt` 说明这一点。
